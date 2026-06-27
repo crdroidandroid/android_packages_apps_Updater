@@ -208,6 +208,7 @@ fun UpdaterCard(
     // For narrow, short panes such as TVs': less space, and info that wraps to a new line
     compact: Boolean = false,
     maintainer: String? = null,
+    device: String? = null,
 ) {
     val brandColor = colorResource(R.color.brand_primary)
     val onBrandColor = colorResource(R.color.on_brand_surface)
@@ -271,11 +272,22 @@ fun UpdaterCard(
 
                     Spacer(modifier = Modifier.width(markWidth * VERSION_MARK_SPACING_RATIO))
 
-                    Text(
-                        text = stringResource(R.string.header_build_version, buildVersion),
-                        style = versionStyle,
-                        modifier = Modifier.alignByBaseline(),
-                    )
+                    Column(modifier = Modifier.alignByBaseline()) {
+                        Text(
+                            text = stringResource(R.string.header_build_version, buildVersion),
+                            style = versionStyle,
+                        )
+                        val bylineText = if (!maintainer.isNullOrBlank()) {
+                            stringResource(R.string.updater_maintainer_by, maintainer)
+                        } else {
+                            stringResource(R.string.updater_build_unofficial)
+                        }
+                        Text(
+                            text = bylineText,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = onBrandColor.copy(alpha = 0.9f),
+                        )
+                    }
                 }
 
                 if (!compact) {
@@ -292,7 +304,7 @@ fun UpdaterCard(
                 val info: @Composable (Modifier) -> Unit = { itemModifier ->
                     InfoColumn(
                         label = stringResource(R.string.header_android_version, androidVersion),
-                        value = maintainer ?: stringResource(R.string.updater_build_unofficial),
+                        value = device.orEmpty(),
                         modifier = itemModifier,
                     )
                     InfoColumn(
@@ -389,6 +401,7 @@ private fun UpdaterCardPreview() {
             securityPatch = "Feb 2026",
             modifier = Modifier.padding(SettingsDimension.itemPadding),
             maintainer = "neobuddy89",
+            device = "OnePlus 12",
         )
     }
 }

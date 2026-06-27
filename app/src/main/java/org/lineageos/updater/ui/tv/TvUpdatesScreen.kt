@@ -64,6 +64,7 @@ private const val KEY_PREFERENCES = "preferences"
 fun TvUpdatesScreen(
     title: String,
     maintainer: String?,
+    device: String?,
     checkModel: UpdatesCheckModel,
     checkUiState: UpdatesCheckUiState,
     items: List<UpdateItemState>,
@@ -87,7 +88,7 @@ fun TvUpdatesScreen(
 
     TvTwoPaneScaffold(
         title = title,
-        start = { DeviceInfoBanner(maintainer = maintainer) },
+        start = { DeviceInfoBanner(maintainer = maintainer, device = device) },
     ) {
         when {
             dialog != null -> TvConfirmation(dialog = dialog, onDismiss = onDismissDialog)
