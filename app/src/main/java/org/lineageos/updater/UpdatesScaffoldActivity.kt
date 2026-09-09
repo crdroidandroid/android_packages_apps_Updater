@@ -124,7 +124,12 @@ private fun UpdatesScaffoldContent(
     onPreferencesClick: () -> Unit,
     onControllerStateChanged: () -> Unit,
 ) {
-    val title = getTitleForUpdateStatus(uiState.updates)
+    // Room only keeps persistent statuses; use the controller's live ones.
+    val liveUpdates = remember(uiState.updates, updaterController, controllerStateVersion) {
+        val controller = updaterController ?: return@remember uiState.updates
+        uiState.updates.mapNotNull { controller.getUpdate(it.downloadId) }
+    }
+    val title = getTitleForUpdateStatus(liveUpdates)
 
     val actionDialogState = remember { mutableStateOf<AlertDialogState?>(null) }
     actionDialogState.value?.let { dialog ->
