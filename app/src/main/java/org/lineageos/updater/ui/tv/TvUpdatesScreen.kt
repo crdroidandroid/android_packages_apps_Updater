@@ -295,6 +295,9 @@ private fun TvUpdateDetails(
                         )
                     }
                     TvProgressBar(progress)
+                    if (progress.speed.isNotEmpty()) {
+                        TvDetail(progress.speed)
+                    }
                 }
 
                 ProgressState.Indeterminate -> TvProgressBar(progress)
