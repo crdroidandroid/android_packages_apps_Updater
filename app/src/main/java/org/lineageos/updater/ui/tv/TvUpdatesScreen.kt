@@ -367,24 +367,43 @@ private fun TvConfirmation(
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            Text(
-                text = dialog.text,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (dialog.text.isNotEmpty()) {
+                Text(
+                    text = dialog.text,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(24.dp))
 
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            TvListItem(
-                title = stringResource(android.R.string.ok),
-                onClick = {
-                    onDismiss()
-                    dialog.onConfirm()
-                },
-                modifier = Modifier.focusRequester(confirmFocus),
-            )
+            if (dialog.options.isNotEmpty()) {
+                dialog.options.forEachIndexed { index, (key, label) ->
+                    TvListItem(
+                        title = label,
+                        onClick = {
+                            onDismiss()
+                            dialog.onOptionConfirmed(key)
+                        },
+                        modifier = if (index == 0) {
+                            Modifier.focusRequester(confirmFocus)
+                        } else {
+                            Modifier
+                        },
+                    )
+                }
+            } else {
+                TvListItem(
+                    title = stringResource(android.R.string.ok),
+                    onClick = {
+                        onDismiss()
+                        dialog.onConfirm()
+                    },
+                    modifier = Modifier.focusRequester(confirmFocus),
+                )
+            }
             if (dialog.showDismiss) {
                 TvListItem(
                     title = stringResource(android.R.string.cancel),
