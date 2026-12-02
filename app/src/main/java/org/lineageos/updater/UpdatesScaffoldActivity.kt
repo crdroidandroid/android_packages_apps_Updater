@@ -43,11 +43,13 @@ import com.android.settingslib.spa.widget.preference.PreferenceModel
 import com.android.settingslib.spa.widget.scaffold.SettingsScaffold
 import com.android.settingslib.spa.widget.ui.Category
 import org.lineageos.updater.controller.UpdaterController
+import org.lineageos.updater.data.ChangelogState
 import org.lineageos.updater.data.DeviceMetadata
 import org.lineageos.updater.data.Update
 import org.lineageos.updater.data.UpdateStatus
 import org.lineageos.updater.deviceinfo.DeviceInfoBanner
 import org.lineageos.updater.preferences.PreferencesActivity
+import org.lineageos.updater.updates.ChangelogCard
 import org.lineageos.updater.updates.UpdateList
 import org.lineageos.updater.updates.action.AlertDialogState
 import org.lineageos.updater.updates.action.UpdateActionDialog
@@ -146,6 +148,7 @@ private fun UpdatesScaffoldContent(
                 updatesCheckModel = uiState.updatesCheckModel,
                 updates = uiState.updates,
                 metadata = uiState.deviceMetadata,
+                changelogState = uiState.changelogState,
                 updaterController = updaterController,
                 controllerStateVersion = controllerStateVersion,
                 showDialog = { actionDialogState.value = it },
@@ -160,6 +163,7 @@ private fun UpdatesScaffoldContent(
                 updatesCheckModel = uiState.updatesCheckModel,
                 updates = uiState.updates,
                 metadata = uiState.deviceMetadata,
+                changelogState = uiState.changelogState,
                 updaterController = updaterController,
                 controllerStateVersion = controllerStateVersion,
                 showDialog = { actionDialogState.value = it },
@@ -178,6 +182,7 @@ private fun WideUpdatesScaffold(
     updatesCheckModel: UpdatesCheckModel,
     updates: List<Update>,
     metadata: DeviceMetadata,
+    changelogState: ChangelogState,
     updaterController: UpdaterController?,
     controllerStateVersion: Int,
     showDialog: (AlertDialogState) -> Unit,
@@ -210,6 +215,7 @@ private fun WideUpdatesScaffold(
             model = updatesCheckModel,
             updates = updates,
             metadata = metadata,
+            changelogState = changelogState,
             updaterController = updaterController,
             controllerStateVersion = controllerStateVersion,
             showDialog = showDialog,
@@ -232,6 +238,7 @@ private fun UpdatesScaffold(
     updatesCheckModel: UpdatesCheckModel,
     updates: List<Update>,
     metadata: DeviceMetadata,
+    changelogState: ChangelogState,
     updaterController: UpdaterController?,
     controllerStateVersion: Int,
     showDialog: (AlertDialogState) -> Unit,
@@ -254,6 +261,7 @@ private fun UpdatesScaffold(
             model = updatesCheckModel,
             updates = updates,
             metadata = metadata,
+            changelogState = changelogState,
             updaterController = updaterController,
             controllerStateVersion = controllerStateVersion,
             showDialog = showDialog,
@@ -279,6 +287,7 @@ private fun UpdatesActionPane(
     model: UpdatesCheckModel,
     updates: List<Update>,
     metadata: DeviceMetadata,
+    changelogState: ChangelogState,
     updaterController: UpdaterController?,
     controllerStateVersion: Int,
     showDialog: (AlertDialogState) -> Unit,
@@ -345,6 +354,9 @@ private fun UpdatesActionPane(
                 onControllerStateChanged()
             },
         )
+        if (updateItems.isNotEmpty()) {
+            ChangelogCard(state = changelogState)
+        }
         DeviceLinksRow(metadata = metadata)
         UpdatesFooter(
             onLocalUpdateClick = onLocalUpdateClick,
