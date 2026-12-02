@@ -6,6 +6,10 @@
 package org.lineageos.updater.ui.tv
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Archive
@@ -41,6 +46,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.lineageos.updater.R
+import org.lineageos.updater.data.ChangelogState
 import org.lineageos.updater.deviceinfo.DeviceInfoBanner
 import org.lineageos.updater.updates.action.AlertDialogState
 import org.lineageos.updater.updates.action.UpdateAction
@@ -54,6 +60,10 @@ import org.lineageos.updater.updatescheck.formatLastCheckedText
 private const val KEY_CHECK = "check"
 private const val KEY_LOCAL_UPDATE = "local_update"
 private const val KEY_PREFERENCES = "preferences"
+private const val KEY_CHANGELOG = "changelog"
+
+private const val CHANGELOG_MAX_LINES = 30
+private const val CHANGELOG_LINES_PER_BLOCK = 6
 
 /**
  * The updates screen on TVs: the current build on the start side, and on the end side a list
@@ -68,6 +78,7 @@ fun TvUpdatesScreen(
     checkModel: UpdatesCheckModel,
     checkUiState: UpdatesCheckUiState,
     items: List<UpdateItemState>,
+    changelogState: ChangelogState,
     dialog: AlertDialogState?,
     onDismissDialog: () -> Unit,
     onAction: (UpdateAction, String) -> Unit,
@@ -77,6 +88,7 @@ fun TvUpdatesScreen(
 ) {
     // The update whose details are shown, if any
     var openUpdateId by rememberSaveable { mutableStateOf<String?>(null) }
+    var changelogOpen by rememberSaveable { mutableStateOf(false) }
     // The row to focus when the list is shown again
     var listFocusKey by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -85,6 +97,14 @@ fun TvUpdatesScreen(
 
     BackHandler(enabled = dialog != null, onBack = onDismissDialog)
     BackHandler(enabled = dialog == null && openUpdate != null) { openUpdateId = null }
+    // Leave the page when the changelog reloads, so it doesn't reopen once loaded
+    LaunchedEffect(changelogState) {
+        if (changelogState !is ChangelogState.Loaded) changelogOpen = false
+    }
+    val showChangelog = changelogOpen && changelogState is ChangelogState.Loaded
+    BackHandler(enabled = dialog == null && openUpdate == null && showChangelog) {
+        changelogOpen = false
+    }
 
     TvTwoPaneScaffold(
         title = title,
@@ -98,11 +118,19 @@ fun TvUpdatesScreen(
                 onAction = { action -> onAction(action, openUpdate.downloadId) },
             )
 
+            showChangelog && changelogState is ChangelogState.Loaded ->
+                TvChangelog(text = changelogState.text)
+
             else -> TvUpdatesList(
                 checkModel = checkModel,
                 checkUiState = checkUiState,
                 items = items,
+                changelogState = changelogState,
                 focusKey = listFocusKey,
+                onChangelogClick = {
+                    listFocusKey = KEY_CHANGELOG
+                    changelogOpen = true
+                },
                 onUpdateClick = { downloadId ->
                     listFocusKey = downloadId
                     openUpdateId = downloadId
@@ -129,7 +157,9 @@ private fun TvUpdatesList(
     checkModel: UpdatesCheckModel,
     checkUiState: UpdatesCheckUiState,
     items: List<UpdateItemState>,
+    changelogState: ChangelogState,
     focusKey: String?,
+    onChangelogClick: () -> Unit,
     onUpdateClick: (String) -> Unit,
     onRefreshClick: () -> Unit,
     onLocalUpdateClick: () -> Unit,
@@ -148,6 +178,8 @@ private fun TvUpdatesList(
             formatLastCheckedText(context, checkModel.lastCheckedTimestamp)
         }
     }
+
+    val hasChangelog = items.isNotEmpty() && changelogState !is ChangelogState.Idle
 
     Column(
         modifier = Modifier
@@ -189,6 +221,27 @@ private fun TvUpdatesList(
             )
         }
 
+        if (hasChangelog) {
+            val loaded = changelogState is ChangelogState.Loaded && changelogState.text.isNotBlank()
+            TvListItem(
+                title = stringResource(R.string.updater_changelog_title),
+                summary = when (changelogState) {
+                    ChangelogState.Loading -> stringResource(R.string.updater_changelog_loading)
+                    ChangelogState.Error -> stringResource(R.string.updater_changelog_failed)
+                    is ChangelogState.Loaded -> if (loaded) {
+                        changelogState.text.lineSequence().firstOrNull { it.isNotBlank() }
+                    } else {
+                        stringResource(R.string.updater_changelog_empty)
+                    }
+
+                    ChangelogState.Idle -> null
+                },
+                enabled = loaded,
+                onClick = { if (loaded) onChangelogClick() },
+                modifier = Modifier.focusRequester(requester(KEY_CHANGELOG)),
+            )
+        }
+
         Spacer(modifier = Modifier.height(16.dp))
 
         TvListItem(
@@ -208,7 +261,7 @@ private fun TvUpdatesList(
     // Focus the row we came back to, else the newest update, else the update check
     val initialKey = focusKey?.takeIf { key ->
         key == KEY_CHECK || key == KEY_LOCAL_UPDATE || key == KEY_PREFERENCES ||
-                items.any { it.downloadId == key }
+                (key == KEY_CHANGELOG && hasChangelog) || items.any { it.downloadId == key }
     } ?: items.firstOrNull()?.downloadId ?: KEY_CHECK
     LaunchedEffect(Unit) {
         focusRequesters[initialKey]?.requestFocus()
@@ -345,6 +398,58 @@ private fun TvUpdateDetails(
 
     LaunchedEffect(state.downloadId) {
         primaryFocus.requestFocus()
+    }
+}
+
+/** The changelog, in blocks of lines that take focus so the remote can scroll through it. */
+@Composable
+private fun TvChangelog(text: String) {
+    val firstFocus = remember { FocusRequester() }
+    val blocks = remember(text) {
+        text.lines().take(CHANGELOG_MAX_LINES).chunked(CHANGELOG_LINES_PER_BLOCK)
+            .map { it.joinToString("\n") }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+    ) {
+        Text(
+            text = stringResource(R.string.updater_changelog_title),
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(horizontal = 20.dp),
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        blocks.forEachIndexed { index, block ->
+            val interactionSource = remember { MutableInteractionSource() }
+            val focused by interactionSource.collectIsFocusedAsState()
+            Text(
+                text = block,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (index == 0) Modifier.focusRequester(firstFocus) else Modifier)
+                    .focusable(interactionSource = interactionSource)
+                    .background(
+                        color = if (focused) {
+                            MaterialTheme.colorScheme.surfaceContainerHighest
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                    )
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+            )
+        }
+    }
+
+    LaunchedEffect(text) {
+        firstFocus.requestFocus()
     }
 }
 
