@@ -135,8 +135,8 @@ private fun ColumnScope.ChangelogText(text: String) {
             TextButton(onClick = { expanded = !expanded }) {
                 Text(
                     text = stringResource(
-                        if (expanded) R.string.updater_changelog_show_less
-                        else R.string.updater_changelog_show_more
+                        if (expanded) R.string.generic_show_less
+                        else R.string.generic_show_more
                     )
                 )
             }
